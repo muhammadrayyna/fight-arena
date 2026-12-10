@@ -1,0 +1,35 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Terima lisensi Android SDK
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build APK debug
+        run: chmod +x gradlew && ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arena-fighter-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+      - name: Rilis APK supaya bisa diunduh langsung
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk arena-fighter.apk
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest arena-fighter.apk --target "${{ github.sha }}" --title "Arena Fighter APK" --notes "APK debug dari build otomatis. Unduh arena-fighter.apk lalu pasang di HP."

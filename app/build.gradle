@@ -1,0 +1,36 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'app.fighter'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "app.fighter"
+        minSdk 26
+        targetSdk 34
+        versionCode (System.getenv("GITHUB_RUN_NUMBER") ? System.getenv("GITHUB_RUN_NUMBER").toInteger() : 1)
+        versionName "1.0"
+    }
+
+    // Kunci tanda tangan tetap: APK baru bisa menimpa APK lama (selama bukan dari build sebelum kunci ini).
+    signingConfigs {
+        debug {
+            storeFile file("lunar-fixed.jks")
+            storePassword "lunarclash"
+            keyAlias "lunar"
+            keyPassword "lunarclash"
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+}
