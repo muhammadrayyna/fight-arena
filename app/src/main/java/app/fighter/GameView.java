@@ -53,8 +53,25 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
     private Shader vignette;
 
     private Fighter f;
-    private float time;
+    private float time, shake;
     private boolean debug;
+
+    // ---- animasi tambahan ----
+    private static final int MW = 8, MH = 12;
+    private final float[] mesh = new float[(MW + 1) * (MH + 1) * 2];
+    private String curKey = "idle", prevKey = "idle";
+    private float keyStart;
+    private int prevState = -1, prevStepIdx = -1;
+    private float prevY, prevStateT;
+    private boolean koDust;
+    private Shader glowShader;
+
+    private static class Pt {
+        float x, y, vx, vy, t, life, r;
+        int type, col;
+    }
+
+    private final java.util.ArrayList<Pt> pts = new java.util.ArrayList<Pt>();
 
     // ---- input ----
     private volatile int held;
@@ -141,6 +158,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         viewW = w / sc;
         vignette = new RadialGradient(sw / 2f, sh / 2f, Math.max(sw, sh) * 0.75f,
                 new int[]{0x00000000, 0x00000000, 0x66000000}, new float[]{0f, 0.62f, 1f}, Shader.TileMode.CLAMP);
+        glowShader = new RadialGradient(0f, 0f, 1f, new int[]{0xDDDFF6FF, 0x889FE4FF, 0x009FE4FF}, new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP);
         layout();
     }
 
@@ -297,6 +315,9 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
             }
         }
         f.update(dt, h, edge);
+        events();
+        updateParticles(dt);
+        shake = Math.max(0f, shake - 60f * dt);
         float target = Math.max(0f, Math.min(worldW - viewW, f.x - viewW / 2f));
         camX += (target - camX) * Math.min(1f, 8f * dt);
     }
@@ -327,12 +348,13 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         }
         c.save();
         c.scale(sc, sc);
-        c.translate(-camX, 0);
+        c.translate(-camX + (shake > 0f ? (float) Math.sin(time * 90f) * shake : 0f), shake > 0f ? (float) Math.cos(time * 77f) * shake * 0.6f : 0f);
         if (bg != null) {
             rf.set(0, 0, worldW, VH);
             c.drawBitmap(bg, null, rf, p);
         }
         drawFighter(c);
+        drawParticles(c);
         drawWaves(c);
         if (debug) drawDebug(c);
         c.restore();
@@ -364,8 +386,53 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         }
     }
 
+    private static float smooth(float t) {
+        return t <= 0f ? 0f : (t >= 1f ? 1f : t * t * (3f - 2f * t));
+    }
+
+    /** Menggambar satu sprite dengan transformasi (squash, miring, ayun jubah lewat mesh). */
+    private void sprite(Canvas c, String key, float px, float py, float sx, float sy, float rot, float alpha,
+                        float sway, float lag, boolean flash, float dir) {
+        Bitmap b = bm.get(key);
+        float[] o = offs.get(key);
+        if (b == null || o == null || alpha <= 0.01f) return;
+        int bw = b.getWidth(), bh = b.getHeight();
+        c.save();
+        c.translate(px, py);
+        c.scale(sx, sy);
+        c.translate(0f, -150f);
+        c.rotate(dir * rot);
+        c.translate(0f, 150f);
+        c.scale(dir * DRAW, DRAW);
+        p.setAlpha(Math.max(0, Math.min(255, (int) (alpha * 255f))));
+        if (flash) p.setColorFilter(flashCF);
+        if (sway > 0.05f || Math.abs(lag) > 0.05f) {
+            float ax = -o[0];
+            int k = 0;
+            for (int j = 0; j <= MH; j++) {
+                float fy = j / (float) MH;
+                float wy = smooth((fy - 0.28f) / 0.72f);
+                for (int i = 0; i <= MW; i++) {
+                    float fx = i / (float) MW;
+                    float xb = bw * fx;
+                    float wx = Math.max(0f, Math.min(1f, (ax - 45f - xb) / (ax * 0.75f)));
+                    float w = wx * wy;
+                    float dx = (sway * (float) Math.sin(time * 3.4f + fy * 3.4f + fx * 2.2f) + lag) * w;
+                    float dy = 0.35f * sway * (float) Math.sin(time * 4.1f + fx * 4f) * w;
+                    mesh[k++] = o[0] + xb + dx;
+                    mesh[k++] = o[1] + bh * fy + dy;
+                }
+            }
+            c.drawBitmapMesh(b, MW, MH, mesh, 0, null, 0, p);
+        } else {
+            c.drawBitmap(b, o[0], o[1], p);
+        }
+        p.setColorFilter(null);
+        p.setAlpha(255);
+        c.restore();
+    }
+
     private void drawFighter(Canvas c) {
-        // bayangan
         float hh = Math.min(0.6f, f.y / 400f);
         float w = 92f * (1f - hh);
         sp.setStyle(Paint.Style.FILL);
@@ -373,20 +440,219 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         rf.set(f.x - w, GY - 9f, f.x + w, GY + 9f);
         c.drawOval(rf, sp);
 
-        String key = poseKey();
-        Bitmap b = bm.get(key);
-        float[] o = offs.get(key);
-        if (b == null || o == null) return;
-        float br = 1f;
-        if (f.state == Fighter.IDLE) br = 1f + 0.012f * (float) Math.sin(time * 2.6f);
-        if (f.state == Fighter.WALK) br = 1f + 0.008f * (float) Math.sin(time * 14f);
-        c.save();
-        c.translate(f.x, GY - f.y);
-        c.scale(f.right ? DRAW : -DRAW, DRAW * br);
-        if (f.hitFlash > 0f) p.setColorFilter(flashCF);
-        c.drawBitmap(b, o[0], o[1], p);
-        p.setColorFilter(null);
-        c.restore();
+        float dir = f.right ? 1f : -1f;
+        float t = f.stateT;
+        String key = "idle";
+        float sx = 1f, sy = 1f, rot = 0f, offx = 0f, offy = 0f, sway = 4f;
+        boolean ghost = false;
+        float glow = 0f;
+        switch (f.state) {
+            case Fighter.IDLE: {
+                float bt = (float) Math.sin(time * 2.6f);
+                sy = 1f + 0.014f * bt;
+                sx = 1f - 0.006f * bt;
+                break;
+            }
+            case Fighter.WALK: {
+                int fr = ((int) (f.walkT / 0.12f)) % 4;
+                key = fr == 0 ? "walk1" : (fr == 2 ? "walk2" : "idle");
+                offy = Math.abs((float) Math.sin(f.walkT * 13f)) * 7f;
+                rot = 3f;
+                sway = 7f;
+                break;
+            }
+            case Fighter.JUMP: {
+                sway = 11f;
+                if (t < 0.07f) {
+                    sy = 0.90f;
+                    sx = 1.10f;
+                } else {
+                    key = "jump";
+                    if (f.vy > 0f) { sy = 1.05f; sx = 0.97f; rot = -2f; }
+                    else rot = 4f;
+                }
+                break;
+            }
+            case Fighter.PUNCH: {
+                sway = 8f;
+                if (t < 0.07f) { rot = -5f; offx = -8f; sx = 0.98f; }
+                else {
+                    key = "punch";
+                    float q = t < 0.24f ? 0f : (t - 0.24f) / (Fighter.PUNCH_T - 0.24f);
+                    rot = 3f * (1f - q);
+                    offx = 14f * (1f - q);
+                    sx = 1f + 0.03f * (1f - q);
+                    ghost = t < 0.22f;
+                }
+                break;
+            }
+            case Fighter.KICK: {
+                sway = 8f;
+                if (t < 0.10f) { rot = -6f; offx = -10f; sx = 0.98f; }
+                else {
+                    key = "kick";
+                    float q = t < 0.34f ? 0f : (t - 0.34f) / (Fighter.KICK_T - 0.34f);
+                    rot = -2f * (1f - q);
+                    offx = 10f * (1f - q);
+                    sx = 1f + 0.03f * (1f - q);
+                    ghost = t < 0.34f;
+                }
+                break;
+            }
+            case Fighter.SKILL: {
+                sway = 9f;
+                glow = Math.min(1f, t / Fighter.WAVE_SPAWN);
+                if (t < 0.12f) { key = "block"; sx = 0.98f; }
+                else key = "skill";
+                if (t >= Fighter.WAVE_SPAWN) {
+                    float rc = (float) Math.exp(-(t - Fighter.WAVE_SPAWN) * 12f);
+                    offx = -16f * rc;
+                    glow = rc;
+                }
+                break;
+            }
+            case Fighter.BLOCK: {
+                key = "block";
+                sway = 3f;
+                if (f.hitFlash > 0f) offx = -7f;
+                break;
+            }
+            case Fighter.HURT: {
+                float q = Math.min(1f, t / Fighter.HURT_T);
+                key = "hurt";
+                rot = -8f * (1f - q);
+                sy = 1f - 0.07f * (1f - q);
+                offx = (float) Math.sin(t * 70f) * 6f * (1f - q);
+                sway = 10f;
+                break;
+            }
+            case Fighter.KO: {
+                if (t < 0.45f) {
+                    float q = t / 0.45f;
+                    key = "hurt";
+                    rot = -8f - 30f * q;
+                    offy = 70f * (float) Math.sin(Math.PI * q);
+                    sway = 12f;
+                } else {
+                    key = "ko";
+                    float u = t - 0.45f;
+                    offy = 20f * (float) Math.exp(-u * 8f) * Math.abs((float) Math.cos(u * 22f));
+                    sway = 0f;
+                }
+                break;
+            }
+            case Fighter.WIN: {
+                key = "win";
+                offy = Math.abs((float) Math.sin(t * 5f)) * 10f;
+                sway = 6f;
+                break;
+            }
+            default:
+                break;
+        }
+        if (f.state != Fighter.JUMP && f.state != Fighter.KO && f.landT < 0.14f) {
+            float q = 1f - f.landT / 0.14f;
+            sy *= 1f - 0.10f * q;
+            sx *= 1f + 0.06f * q;
+        }
+        if (!key.equals(curKey)) {
+            prevKey = curKey;
+            curKey = key;
+            keyStart = time;
+        }
+        float fade = Math.min(1f, (time - keyStart) / 0.07f);
+        float px = f.x + offx * dir, py = GY - f.y - offy;
+        float lag = -(f.vx * dir) * 0.03f;
+        boolean flash = f.hitFlash > 0f;
+        if (ghost) {
+            for (int k = 2; k >= 1; k--) sprite(c, key, px - dir * k * 30f, py, sx, sy, rot, 0.30f / k, sway, lag, false, dir);
+        }
+        if (fade < 1f) sprite(c, prevKey, px, py, sx, sy, rot, 1f, sway, lag, flash, dir);
+        sprite(c, key, px, py, sx, sy, rot, fade < 1f ? fade : 1f, sway, lag, flash, dir);
+        if (glow > 0.02f) {
+            float r = 24f + 60f * glow;
+            c.save();
+            c.translate(f.x + dir * 176f, GY - f.y - 212f);
+            c.scale(r, r);
+            sp.setStyle(Paint.Style.FILL);
+            sp.setShader(glowShader);
+            c.drawCircle(0f, 0f, 1f, sp);
+            sp.setShader(null);
+            c.restore();
+        }
+    }
+
+    // ---- kejadian + partikel ----
+    private void burst(float x, float y, int n, float spread, int type, int col, float size) {
+        for (int i = 0; i < n; i++) {
+            Pt q = new Pt();
+            float a = (float) (Math.random() * Math.PI);
+            float sp0 = (0.4f + (float) Math.random()) * spread;
+            q.x = x + (float) (Math.random() - 0.5) * 20f;
+            q.y = y;
+            q.vx = (float) Math.cos(a) * sp0 * (Math.random() < 0.5 ? -1f : 1f);
+            q.vy = -(float) Math.sin(a) * sp0 * (type == 1 ? 1.2f : 0.35f);
+            q.life = 0.35f + (float) Math.random() * 0.3f;
+            q.r = size * (0.6f + (float) Math.random() * 0.8f);
+            q.type = type;
+            q.col = col;
+            pts.add(q);
+        }
+    }
+
+    private void events() {
+        float dir = f.right ? 1f : -1f;
+        if (f.state != prevState) {
+            if (f.state == Fighter.HURT) {
+                burst(f.x + dir * 30f, GY - f.y - 200f, 10, 380f, 1, 0xFFFFE7A0, 7f);
+                shake = 7f;
+            }
+            if (f.state == Fighter.JUMP) burst(f.x, GY, 8, 220f, 0, 0xFFB8BED8, 14f);
+            if (f.state == Fighter.KO) koDust = false;
+            prevState = f.state;
+        }
+        if (prevY > 0f && f.y <= 0f && f.state != Fighter.KO) burst(f.x, GY, 12, 300f, 0, 0xFFB8BED8, 16f);
+        prevY = f.y;
+        if (f.state == Fighter.WALK) {
+            int idx = ((int) (f.walkT / 0.12f));
+            if (idx != prevStepIdx && (idx % 2) == 1) burst(f.x - dir * 14f, GY, 2, 120f, 0, 0xFFA8AEC8, 9f);
+            prevStepIdx = idx;
+        } else {
+            prevStepIdx = -1;
+        }
+        if (f.state == Fighter.SKILL && prevStateT < Fighter.WAVE_SPAWN && f.stateT >= Fighter.WAVE_SPAWN) {
+            burst(f.x + dir * 176f, GY - f.y - 212f, 14, 520f, 1, 0xFF9FE4FF, 6f);
+            shake = 6f;
+        }
+        if (f.state == Fighter.KO && !koDust && f.stateT >= 0.45f) {
+            koDust = true;
+            burst(f.x, GY, 16, 380f, 0, 0xFFB8BED8, 20f);
+            shake = 9f;
+        }
+        prevStateT = f.state == prevState ? f.stateT : 0f;
+    }
+
+    private void updateParticles(float dt) {
+        for (int i = pts.size() - 1; i >= 0; i--) {
+            Pt q = pts.get(i);
+            q.t += dt;
+            q.x += q.vx * dt;
+            q.y += q.vy * dt;
+            q.vx *= Math.max(0f, 1f - 3.5f * dt);
+            q.vy *= Math.max(0f, 1f - 3.5f * dt);
+            if (q.type == 1) q.vy += 500f * dt;
+            if (q.t >= q.life) pts.remove(i);
+        }
+    }
+
+    private void drawParticles(Canvas c) {
+        sp.setStyle(Paint.Style.FILL);
+        for (Pt q : pts) {
+            float k = q.t / q.life;
+            int a = (int) ((1f - k) * (q.type == 1 ? 255f : 150f));
+            sp.setColor((a << 24) | (q.col & 0xFFFFFF));
+            c.drawCircle(q.x, q.y, q.type == 1 ? q.r * (1f - k * 0.6f) : q.r * (0.6f + k * 1.4f), sp);
+        }
     }
 
     private void drawWaves(Canvas c) {

@@ -18,7 +18,7 @@ public class Fighter {
         public boolean right;
     }
 
-    public float x, y, vx, vy, stateT, hp = 100f, maxHp = 100f, skillCd, walkT, hitFlash;
+    public float x, y, vx, vy, stateT, hp = 100f, maxHp = 100f, skillCd, walkT, hitFlash, landT = 9f;
     public boolean right = true, skillSpawned;
     public int state = IDLE;
     public float minX = 120f, maxX = 2000f;
@@ -46,6 +46,7 @@ public class Fighter {
         skillCd = 0;
         projs.clear();
         right = true;
+        landT = 9f;
         setState(IDLE);
     }
 
@@ -92,6 +93,7 @@ public class Fighter {
 
     public void update(float dt, int held, int edge) {
         stateT += dt;
+        landT += dt;
         if (skillCd > 0) skillCd -= dt;
         if (hitFlash > 0) hitFlash -= dt;
         int dir = ((held & B_RIGHT) != 0 ? 1 : 0) - ((held & B_LEFT) != 0 ? 1 : 0);
@@ -171,6 +173,7 @@ public class Fighter {
             if (y <= 0f) {
                 y = 0f;
                 vy = 0f;
+                landT = 0f;
                 if (state == JUMP) { vx = 0f; setState(IDLE); }
             }
         }
