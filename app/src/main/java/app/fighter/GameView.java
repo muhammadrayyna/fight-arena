@@ -67,6 +67,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
     private final float[] mesh = new float[(MW + 1) * (MH + 1) * 2];
     private String curKey = "idle", prevKey = "idle";
     private float keyStart;
+    private float beamT = -1f, beamX, beamY, beamDir = 1f;
     private int prevState = -1, prevStepIdx = -1;
     private float prevY, prevStateT;
     private boolean koDust;
@@ -547,13 +548,14 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
             prevStepIdx = -1;
         }
         if (f.state == Fighter.SKILL && prevStateT < Fighter.WAVE_SPAWN && f.stateT >= Fighter.WAVE_SPAWN) {
-            burst(f.x + dir * 150f, GY - f.y - 200f, 14, 520f, 1, 0xFF9FE4FF, 6f);
-            shake = 6f;
+            beamT = 0f; beamX = f.x; beamY = GY - f.y; beamDir = dir;
+            shake = 5f;
         }
         prevStateT = f.state == prevState ? f.stateT : 0f;
     }
 
     private void updateParticles(float dt) {
+        if (beamT >= 0f) { beamT += dt; if (beamT > 1.1f) beamT = -1f; }
         for (int i = pts.size() - 1; i >= 0; i--) {
             Pt q = pts.get(i);
             q.t += dt;
@@ -577,24 +579,11 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
     }
 
     private void drawWaves(Canvas c) {
-        if (wave == null) return;
-        float[] o = offs.get("wave");
-        if (o == null) return;
-        for (Fighter.Proj pr : f.projs) {
-            float dir = pr.right ? 1f : -1f;
-            float a = Math.min(1f, pr.t / 0.08f) * Math.min(1f, (Fighter.WAVE_LIFE - pr.t) / 0.3f);
-            float s = WAVE_S * (0.7f + 0.3f * Math.min(1f, pr.t / 0.15f));
-            for (int k = 3; k >= 0; k--) {
-                float al = k == 0 ? a : a * 0.30f / k;
-                c.save();
-                c.translate(pr.x - dir * k * 46f, GY - pr.y);
-                c.scale(dir * s, s);
-                p.setAlpha(Math.max(0, Math.min(255, (int) (al * 255f))));
-                c.drawBitmap(wave, o[0], o[1], p);
-                p.setAlpha(255);
-                c.restore();
-            }
-        }
+        Anim a = anims.get("beam");
+        if (a == null || beamT < 0f) return;
+        int i = Math.min(a.fr.length - 1, (int) (beamT / 0.0417f));
+        float fade = beamT > 0.95f ? Math.max(0f, (1.1f - beamT) / 0.15f) : 1f;
+        frame(c, a, i, beamX, beamY, fade, false, beamDir);
     }
 
     private void box(Canvas c, float[] b, int col) {
