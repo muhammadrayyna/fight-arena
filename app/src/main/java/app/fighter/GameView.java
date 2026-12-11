@@ -482,7 +482,18 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
                 anim(c, "skill", t / Fighter.SKILL_T, false, px, py, dir, flash);
                 break;
             case Fighter.BLOCK:
-                anim(c, "block", t / 0.2f, false, px + (f.hitFlash > 0f ? -7f * dir : 0f), py, dir, flash);
+                {
+                    float bx = px + (f.hitFlash > 0f ? -7f * dir : 0f);
+                    Anim ba = anims.get("block");
+                    if (t < 0.15f || ba == null) {
+                        anim(c, "block", 0.4f * t / 0.15f, false, bx, py, dir, flash);
+                    } else {
+                        // tahan posisi bertahan dengan gerakan napas pelan (bolak-balik frame 4..7)
+                        float ph = ((t - 0.15f) / 0.9f) % 1f;
+                        float tri = ph < 0.5f ? ph * 2f : 2f - ph * 2f;
+                        anim(c, "block", (4f + 3f * tri) / (ba.fr.length - 1), false, bx, py, dir, flash);
+                    }
+                }
                 break;
             case Fighter.HURT:
                 anim(c, "hurt", t / Fighter.HURT_T, false, px, py, dir, flash);
