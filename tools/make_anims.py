@@ -25,7 +25,7 @@ RANGES={ # nama: (klip, awal, akhir, jumlah, perataan_bawah_tiap_frame)
  'punch':('punch',14,64,34,False),'kick':('kick',8,56,32,False),'skill':('skillc',6,66,31,False),
  'block':('block',8,60,12,False),'jumppre':('jump',6,16,8,True),'jumpair':('jump',16,34,14,True),'land':('jump',34,52,14,True),
  'hurt':('hurt',8,44,25,False),'ko':('ko',2,48,24,False),'win':('win',20,68,24,False)}
-clips={n:load(n) for n in 'idle walk punch kick skillc block jump hurt ko win'.split()}
+clips={n:load(n) for n in 'idle walk punch kick skillc block jump hurt ko win beam'.split()}
 info={}
 H0=None
 def feather(im,r=70):
@@ -54,6 +54,22 @@ man+=save('walk',sel,walk[0],False,L/24.0)
 for name,(clip,a,b,n,pf) in RANGES.items():
     fr=clips[clip]; idx=[int(round(x)) for x in np.linspace(a,min(b,len(fr)-1),n)]
     man+=save(name,[fr[i] for i in idx],fr[0],pf,0.0)
+# tangan di pose dorong (frame 36-50 klip skill) dalam koordinat anchor
+sc_=clips['skillc']; ax=anchor_x(sc_[0]); bs=body_bottom(sc_[0])
+hx=[];hy=[]
+for fi in range(36,50):
+    a=sc_[fi][...,3]>128; ys,xs=np.where(a); m=xs>xs.max()-20
+    hx.append(xs.max()); hy.append(ys[m].mean())
+HX=float(np.mean(hx))-ax; HY=float(np.mean(hy))-bs-1
+bm=clips['beam']; o0=bm[5][...,3]>40; oy_,ox_=np.where(o0); OCX=ox_.mean(); OCY=oy_.mean()
+bsel=[bm[i] for i in range(3,59)]
+bl=[f'a beam {len(bsel)} 0.000']
+for i,im in enumerate(bsel):
+    im=feather(im)
+    a=im[...,3]; ys,xs=np.where(a>6); x0,x1,y0,y1=xs.min(),xs.max()+1,ys.min(),ys.max()+1
+    cv2.imwrite(f'{OUT}/beam_{i}.png',im[y0:y1,x0:x1],[cv2.IMWRITE_PNG_COMPRESSION,9])
+    bl.append(f'f beam {i} {HX+(x0-OCX):.1f} {HY+(y0-OCY):.1f}')
+man+=bl
 draw=346.0/H0
 open(OUT+'/anims.txt','w').write(f'draw {draw:.4f}\n'+'\n'.join(man)+'\n')
 # potret: kepala dan bahu dari frame idle pertama
