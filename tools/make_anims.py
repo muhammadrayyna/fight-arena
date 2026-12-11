@@ -28,11 +28,18 @@ RANGES={ # nama: (klip, awal, akhir, jumlah, perataan_bawah_tiap_frame)
 clips={n:load(n) for n in 'idle walk punch kick skillc block jump hurt ko win'.split()}
 info={}
 H0=None
+def feather(im,r=70):
+    h,w=im.shape[:2]; a=im[...,3].astype(np.float32)
+    xs=np.arange(w,dtype=np.float32); ys=np.arange(h,dtype=np.float32)
+    fx=np.clip(np.minimum(xs,w-1-xs)/r,0,1); fy=np.clip(ys/r,0,1)
+    fx=fx*fx*(3-2*fx); fy=fy*fy*(3-2*fy)
+    out=im.copy(); out[...,3]=(a*fx[None,:]*fy[:,None]).astype(np.uint8); return out
 def save(name,frames,ref,perframe,loopsec):
     global H0
     ax=anchor_x(ref); base=body_bottom(ref)
     lines=[]
     for i,im in enumerate(frames):
+        im=feather(im)
         a=im[...,3]; ys,xs=np.where(a>8); x0,x1,y0,y1=xs.min(),xs.max()+1,ys.min(),ys.max()+1
         b=body_bottom(im) if perframe else base
         cv2.imwrite(f'{OUT}/{name}_{i}.png',im[y0:y1,x0:x1],[cv2.IMWRITE_PNG_COMPRESSION,9])
