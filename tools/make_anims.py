@@ -54,8 +54,8 @@ for fi in range(40,50):
     a=sc_[fi][...,3]>128; ys,xs=np.where(a); m=xs>xs.max()-25
     hx.append(xs.max()); hy.append(ys[m].mean())
 HX=float(np.mean(hx))-ax; HY=float(np.mean(hy))-bs-1
-bm=clips['beam']; o0=bm[20][...,3]>128; oy_,ox_=np.where(o0); OCX=ox_.mean(); OCY=oy_.mean()
-bsel=[bm[i] for i in range(18,66,2)]
+bm=clips['beam']; o0=bm[5][...,3]>128; oy_,ox_=np.where(o0); OCX=ox_.mean(); OCY=oy_.mean()
+bsel=[bm[i] for i in range(5,47)]
 bl=[f'a beam {len(bsel)} 0.000']
 for i,im in enumerate(bsel):
     a=im[...,3]; ys,xs=np.where(a>6); x0,x1,y0,y1=xs.min(),xs.max()+1,ys.min(),ys.max()+1
