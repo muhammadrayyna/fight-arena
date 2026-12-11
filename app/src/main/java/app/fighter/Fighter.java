@@ -11,7 +11,7 @@ public class Fighter {
 
     public static final float SPEED = 300f, JUMP_V = 1000f, GRAV = 2700f;
     public static final float PUNCH_T = 0.36f, KICK_T = 0.52f, SKILL_T = 1.0f, HURT_T = 0.42f, SKILL_CD = 2.0f;
-    public static final float WAVE_SPEED = 760f, WAVE_LIFE = 1.4f, WAVE_SPAWN = 0.45f;
+    public static final float WAVE_SPEED = 760f, WAVE_LIFE = 1.4f, WAVE_SPAWN = 0.3f;
 
     public static class Proj {
         public float x, y, vx, t;

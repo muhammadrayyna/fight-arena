@@ -40,7 +40,6 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
 
     private final HashMap<String, Anim> anims = new HashMap<String, Anim>();
     private float draw = 1f;
-    static final float BEAM_START = 0.2f;
     static final float WAVE_S = 0.80f;
     private final HashMap<String, float[]> offs = new HashMap<String, float[]>();
     private Bitmap bg, wave, portrait;
@@ -68,7 +67,6 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
     private final float[] mesh = new float[(MW + 1) * (MH + 1) * 2];
     private String curKey = "idle", prevKey = "idle";
     private float keyStart;
-    private float beamT = -1f, beamX, beamY, beamDir = 1f;
     private int prevState = -1, prevStepIdx = -1;
     private float prevY, prevStateT;
     private boolean koDust;
@@ -548,9 +546,6 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         } else {
             prevStepIdx = -1;
         }
-        if (f.state == Fighter.SKILL && prevStateT < BEAM_START && f.stateT >= BEAM_START) {
-            beamT = 0f; beamX = f.x; beamY = GY - f.y; beamDir = dir;
-        }
         if (f.state == Fighter.SKILL && prevStateT < Fighter.WAVE_SPAWN && f.stateT >= Fighter.WAVE_SPAWN) {
             shake = 5f;
         }
@@ -558,7 +553,6 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
     }
 
     private void updateParticles(float dt) {
-        if (beamT >= 0f) { beamT += dt; if (beamT > 1.8f) beamT = -1f; }
         for (int i = pts.size() - 1; i >= 0; i--) {
             Pt q = pts.get(i);
             q.t += dt;
@@ -582,11 +576,6 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
     }
 
     private void drawWaves(Canvas c) {
-        Anim a = anims.get("beam");
-        if (a == null || beamT < 0f) return;
-        int i = (int) (beamT / 0.0417f);
-        if (i >= a.fr.length) return;
-        frame(c, a, i, beamX, beamY, 1f, false, beamDir);
     }
 
     private void box(Canvas c, float[] b, int col) {
