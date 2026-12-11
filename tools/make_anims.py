@@ -22,9 +22,9 @@ def loop_len(fr,lo,hi):
         if best is None or d<best[0]: best=(d,L)
     return best[1]
 RANGES={ # nama: (klip, awal, akhir, jumlah, perataan_bawah_tiap_frame)
- 'punch':('punch',14,64,8,False),'kick':('kick',8,56,10,False),'skill':('skill',16,52,10,False),
- 'block':('block',8,60,6,False),'jumppre':('jump',6,16,4,True),'jumpair':('jump',16,34,6,True),'land':('jump',34,52,6,True),
- 'hurt':('hurt',8,44,8,False),'ko':('ko',2,48,12,False),'win':('win',20,68,8,False)}
+ 'punch':('punch',14,64,34,False),'kick':('kick',8,56,32,False),'skill':('skill',16,52,25,False),
+ 'block':('block',8,60,12,False),'jumppre':('jump',6,16,8,True),'jumpair':('jump',16,34,14,True),'land':('jump',34,52,14,True),
+ 'hurt':('hurt',8,44,25,False),'ko':('ko',2,48,24,False),'win':('win',20,68,24,False)}
 clips={n:load(n) for n in 'idle walk punch kick skill block jump hurt ko win'.split()}
 info={}
 H0=None
@@ -39,10 +39,10 @@ def save(name,frames,ref,perframe,loopsec):
         lines.append(f'f {name} {i} {x0-ax:.1f} {y0-b-1:.1f}')
     return [f'a {name} {len(frames)} {loopsec:.3f}']+lines
 man=[]
-idle=clips['idle']; L=loop_len(idle,40,95); sel=[idle[int(round(i*L/12))] for i in range(12)]
+idle=clips['idle']; L=loop_len(idle,40,95); sel=[idle[int(round(i*L/L))] for i in range(L)]
 man+=save('idle',sel,idle[0],False,L/24.0)
 ys,xs=np.where(idle[0][...,3]>128); H0=ys.max()-ys.min()
-walk=clips['walk']; L=loop_len(walk,20,95); sel=[walk[int(round(i*L/12))] for i in range(12)]
+walk=clips['walk']; L=loop_len(walk,20,95); sel=[walk[int(round(i*L/(L//2)))] for i in range(L//2)]
 man+=save('walk',sel,walk[0],False,L/24.0)
 for name,(clip,a,b,n,pf) in RANGES.items():
     fr=clips[clip]; idx=[int(round(x)) for x in np.linspace(a,min(b,len(fr)-1),n)]
