@@ -10,8 +10,8 @@ public class Fighter {
     public static final int B_LEFT = 1, B_RIGHT = 2, B_JUMP = 4, B_PUNCH = 8, B_KICK = 16, B_SKILL = 32, B_BLOCK = 64;
 
     public static final float SPEED = 300f, JUMP_V = 1000f, GRAV = 2700f;
-    public static final float PUNCH_T = 0.36f, KICK_T = 0.52f, SKILL_T = 0.72f, HURT_T = 0.42f, SKILL_CD = 1.2f;
-    public static final float WAVE_SPEED = 760f, WAVE_LIFE = 1.4f, WAVE_SPAWN = 0.24f;
+    public static final float PUNCH_T = 0.36f, KICK_T = 0.52f, SKILL_T = 0.75f, HURT_T = 0.42f, SKILL_CD = 1.2f;
+    public static final float WAVE_SPEED = 760f, WAVE_LIFE = 1.4f, WAVE_SPAWN = 0.55f;
 
     public static class Proj {
         public float x, y, vx, t;
@@ -52,7 +52,7 @@ public class Fighter {
 
     public void knockOut() {
         hp = 0;
-        vx = right ? -140f : 140f;
+        vx = 0f;
         setState(KO);
     }
 
@@ -152,7 +152,7 @@ public class Fighter {
             case HURT:
                 vx *= Math.max(0f, 1f - 7f * dt);
                 if (stateT >= HURT_T) {
-                    if (hp <= 0f) { vx = right ? -80f : 80f; setState(KO); }
+                    if (hp <= 0f) { vx = 0f; setState(KO); }
                     else setState(IDLE);
                 }
                 break;
